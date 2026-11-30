@@ -679,7 +679,10 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="sc-dots" id="scDots" role="tablist" aria-label="Criteria"></div>
       <button id="scNext" class="primary" aria-label="Next criterion">Next ›</button>
       <button id="scAll" aria-pressed="false" title="All suppliers and criteria in one table">All scores</button>
+      <button id="scXlDown" title="Download an Excel file with one sheet per criterion, to score offline">⭳ Excel</button>
+      <button id="scXlUp" title="Upload the filled-in Excel scoring sheet">⭱ Excel</button>
     </div>
+    <div class="small" id="xlMsg2" style="margin:6px 0"></div>
     <div class="sc-grid">
       <section class="panel sc-main" aria-label="Criterion">
         <div class="body" id="scMain"></div>
@@ -2043,7 +2046,8 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
     if(!found)throw new Error('No criterion sheets were found. Keep the sheets and header rows as downloaded.');
     return {nS,nC,sup:done.size,unknown,bad};}
   const msg=document.getElementById('xlMsg'),fi=document.getElementById('xlFile');
-  const say=(t,cls)=>{msg.className='small '+(cls||'');msg.textContent=t;};
+  const msg2=document.getElementById('xlMsg2');const say=(t,cls)=>{[msg,msg2].forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});};
+  document.getElementById('scXlDown').addEventListener('click',()=>document.getElementById('btnXlDown').click());document.getElementById('scXlUp').addEventListener('click',()=>document.getElementById('btnXlUp').click());
   document.getElementById('btnXlDown').addEventListener('click',async()=>{try{if(!activeCats().length){say('Include at least one subcategory first.','err');return;}
       const r=await saveFile(`scoring-sheet-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Scoring sheet downloaded. Fill it in and upload it here again.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}});
   document.getElementById('btnXlUp').addEventListener('click',()=>{fi.value='';fi.click();});
