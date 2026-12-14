@@ -634,8 +634,8 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="body">
         <div class="small muted">Paste the supplier sheet from Excel, including the header row. Columns are matched by name: Supplier, Global Spend (EUR), the region split, materials and single-source figures, Supplier total Revenue and the rest. A <b>Subcategory</b> column splits the suppliers into subcategories; without it you can type the subcategory in the Supplier facts table.</div>
         <div class="uprow"><button class="primary" id="btnUpFacts">Paste supplier data from Excel</button><button id="btnImport">Import scores from CSV</button><button id="btnSesLoad2" title="Load a session file saved earlier and carry on where you stopped">Continue an earlier session</button></div>
-        <div class="small muted" style="margin-top:10px"><b>Score offline:</b> download an Excel file with one sheet per criterion: suppliers down the side, scores 1 to 5 across, and a notes column. Mark each supplier's score with an x, then upload it again.</div>
-        <div class="uprow"><button id="btnXlDown">Download scoring sheet (Excel)</button><button id="btnXlUp">Upload filled-in scoring sheet</button><input type="file" id="xlFile" accept=".xlsx" hidden aria-label="Choose a filled-in scoring sheet"></div>
+        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Three sheets: the input data per supplier, every score with its comment and weight, and the stakeholders per subcategory.</div>
+        <div class="uprow"><button id="btnXlDown">Download data extract (Excel)</button></div>
         <div class="small" id="xlMsg"></div>
         <div class="small" id="upStat"></div>
       </div>
@@ -679,8 +679,7 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="sc-dots" id="scDots" role="tablist" aria-label="Criteria"></div>
       <button id="scNext" class="primary" aria-label="Next criterion">Next ›</button>
       <button id="scAll" aria-pressed="false" title="All suppliers and criteria in one table">All scores</button>
-      <button id="scXlDown" title="Download an Excel file with one sheet per criterion, to score offline">⭳ Excel</button>
-      <button id="scXlUp" title="Upload the filled-in Excel scoring sheet">⭱ Excel</button>
+      <button id="scXlDown" title="Download everything entered so far as an Excel file for analysis: input data, scoring and stakeholders">⭳ Excel</button>
     </div>
     <div class="small" id="xlMsg2" style="margin:6px 0"></div>
     <div class="sc-grid">
@@ -1961,7 +1960,7 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
     if(!req||document.fullscreenEnabled===false){blocked();return;}
     try{const r=req.call(de);if(r&&r.catch)r.catch(blocked);}catch(e){blocked();}});
   document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);})();
-/* ---------- offline scoring sheet (.xlsx written and read here, no library) ---------- */
+/* ---------- Excel data extract (.xlsx written here, no library) ---------- */
 (function(){
   const te=new TextEncoder(),td=new TextDecoder();
   const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return b=>{let c=-1;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^-1)>>>0;};})();
@@ -1979,27 +1978,30 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
     rows.forEach((r,ri)=>{o+=`<row r="${ri+1}">`;r.forEach((v,ci)=>{const ref=colL(ci)+(ri+1),st=ri===0?1:2;if(v===''||v===null||v===undefined){o+=`<c r="${ref}" s="${st}"/>`;return;}
       o+=typeof v==='number'?`<c r="${ref}" s="${st}"><v>${v}</v></c>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;});o+='</row>';});
     o+='</sheetData>';
-    if(opt.valid)o+=`<dataValidations count="1"><dataValidation type="whole" operator="between" allowBlank="1" showErrorMessage="1" errorTitle="Score" error="Use a whole number from 1 to 5, or leave the cell empty." sqref="${opt.valid}"><formula1>1</formula1><formula2>5</formula2></dataValidation></dataValidations>`;
+    if(opt.filter&&rows.length>1)o+=`<autoFilter ref="A1:${colL(rows[0].length-1)}${rows.length}"/>`;
     return o+'</worksheet>';}
-  const crit=d=>{const o=orderedDims();return `${o.indexOf(d)+1}. ${d.name}`;};
-  const shName=(d,i)=>`${i+1} ${(d.short||d.name)}`.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31).trim();
-  function build(){const o=orderedDims();const sup=[];activeCats().forEach(c=>S.sup.filter(s=>catOf(s)===c&&!s.excl).forEach(s=>sup.push([c,s])));
-    const cats=activeCats();
-    const sheets=o.map((d,i)=>{const p=S.persp.find(q=>q.id===d.pid);
-      const rows=[['Supplier',...LVK.map((k,n)=>`${n+1}`+(d[k]?`: ${d[k]}`:'')),'Notes','','Criterion: '+crit(d)]];
-      const info=[p?'Dimension: '+p.name:'',d.desc||'','Put an x in the column of the score (1 to 5) for each supplier, one x per row. Leave the row empty if not scored yet.'].filter(Boolean);let r=0;
-      const push=a=>{rows.push([...a,'',info[r]||'']);r++;};
-      cats.forEach(c=>{if(cats.length>1)push(['Subcategory: '+c,'','','','','','']);
-        sup.filter(e=>e[0]===c).forEach(e=>{const v=+(S.scores[e[1].id]||{})[d.id]||0;push([e[1].name,...[1,2,3,4,5].map(n=>v===n?'x':''),noteOf(e[1].id,d.id)]);});});
-      while(r<info.length)push(['','','','','','','']);
-      return {name:shName(d,i),xml:sheetXml(rows,[34,18,18,18,18,18,50,3,60],{freezeCols:1})};});
-    const guide=[['Criterion','Dimension','What it measures','1 means','2 means','3 means','4 means','5 means']];
-    o.forEach(d=>{const p=S.persp.find(q=>q.id===d.pid);guide.push([crit(d),p?p.name:'',d.desc||'',...LVK.map(k=>d[k]||'')]);});
-    guide.push([]);guide.push(['How to use: each criterion has its own sheet. Put an x in the column of the score (1 to 5) for each supplier, one x per row, and a note where it helps. Leave the row empty if it is not scored yet. Do not rename the header row, the suppliers or the sheets. Then upload the file in step 1 of the tool.']);
-    sheets.push({name:'Guide',xml:sheetXml(guide,[38,26,50,34,34,34,34,34])});
+  const yn=b=>b?'Yes':'No';const num=v=>{const n=fnum(v);return n===null?'':n;};
+  // one flat table per sheet: a single header row, one record per row, no blank or merged cells in the keys
+  const FX=[['rank','Rank',1],['tier','Tier'],['status','Data Status'],['spend','Global Spend (EUR)',1],['spendRank','Spend Rank',1],['spendScore','Spend Score',1],['trade','Trading Revenue (EUR)',1],['tradeRank','Trading Rank',1],['tradeScore','Trading Score',1],['comp','Composite Score',1],
+    ['rEU','Europe',1],['rNA','NA',1],['rAPAC','APAC',1],['rLATAM','LATAM',1],['rMEIA','MEIA',1],['mat24','# materials delivered 24m',1],['sup24','Avg # suppliers per material 24m',1],['mat12','# materials delivered 12m',1],['sup12','Avg # suppliers per material 12m',1],
+    ['ss12','# single-source materials 12m',1],['ssMat','Single-source % by # materials (12m)',1],['ssSpend','Single-source % by spend (12m)',1],['rev','Supplier total Revenue (EUR m)',1],['caveat','Revenue basis / confidence'],['comment','Comments Latest FY']];
+  function tables(){const o=orderedDims(),cats=catNames();const C=c=>S.cats&&S.cats[c]||{};
+    const key=(c,s)=>[c,s.name,yn(!C(c).skip),yn(!s.excl),yn(!!C(c).done)];const KH=['Subcategory','Supplier','Subcategory included in workshop','Supplier included in scoring','Subcategory evaluated'];
+    const inp=[[...KH,...FX.map(f=>f[1]),'Spend-to-supplier revenue ratio','Workshop note on supplier']];
+    const sco=[[...KH,'Dimension','Criterion no','Criterion','Score','Scored','Comment','Dimension weight (0-10)','Criterion weight (share)','Weighted points']];
+    const stk=[['Subcategory','Subcategory included in workshop','Dimension','Criterion no','Criterion','Stakeholder','Role','Input done']];
+    cats.forEach(c=>{const pw=ensureCat(c).pw,w=dimWFor(pw),sumW=S.dims.reduce((t,d)=>t+(+w[d.id]||0),0);
+      S.sup.filter(s=>catOf(s)===c).forEach(s=>{const f=factsOf(s),sh=shareOf(f);
+        inp.push([...key(c,s),...FX.map(([k,,n])=>n?num(f[k]):(f[k]===undefined||f[k]===null?'':String(f[k]))),sh===null?'':sh,supNoteOf(s.id)]);
+        o.forEach((d,i)=>{const p=S.persp.find(q=>q.id===d.pid),v=+(S.scores[s.id]||{})[d.id]||0,nw=sumW>0?(+w[d.id]||0)/sumW:0;
+          sco.push([...key(c,s),p?p.name:'',i+1,d.name,v>0?v:'',yn(v>0),noteOf(s.id,d.id),p?(+pw[p.id]||0):'',+nw.toFixed(6),+(nw*v).toFixed(6)]);});});
+      const st=C(c).stake||S.stakeSeed||{};
+      o.forEach((d,i)=>{const p=S.persp.find(q=>q.id===d.pid);(st[d.id]||[]).forEach(x=>{if((x.name||'').trim())stk.push([c,yn(!C(c).skip),p?p.name:'',i+1,d.name,x.name.trim(),x.role||'',yn(!!x.done)]);});});});
+    return [{name:'Input data',rows:inp,w:[26,32,14,14,14,...FX.map(f=>f[2]?14:24),14,40]},{name:'Scoring',rows:sco,w:[26,32,14,14,14,26,10,40,8,8,50,12,12,12]},{name:'Stakeholders',rows:stk,w:[26,14,26,10,40,32,16,10]}];}
+  function build(){const sheets=tables().map(t=>({name:t.name,xml:sheetXml(t.rows,t.w,{filter:1})}));
     const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const wb=H+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${RT}"><sheets>`+sheets.map((t,i)=>`<sheet name="${x(t.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>';
-    const styles=H+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173E30"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const styles=H+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173E30"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     return zip([
       ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((t,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
       ['_rels/.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -2007,54 +2009,10 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
       ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((t,i)=>`<Relationship Id="rId${i+1}" Type="${RT}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="${RT}/styles" Target="styles.xml"/></Relationships>`],
       ['xl/styles.xml',styles],
       ...sheets.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t.xml])]);}
-  /* --- read --- */
-  async function unzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf);let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
-    const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={};
-    for(let i=0;i<n;i++){const meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
-      const name=td.decode(u8.subarray(p+46,p+46+nl));const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);const raw=u8.subarray(ds,ds+cs);
-      if(/\.(xml|rels)$/.test(name)){if(meth===0)out[name]=td.decode(raw);else if(meth===8){if(typeof DecompressionStream==='undefined')throw new Error('old');out[name]=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}}
-      p+=46+nl+xl+cl;}
-    return out;}
-  const tag=(el,n)=>[...el.getElementsByTagName('*')].filter(k=>k.localName===n);
-  const kids=(el,n)=>[...el.children].filter(k=>k.localName===n);
-  const strOf=el=>tag(el,'t').filter(t=>!t.parentNode||t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
-  async function readScores(buf){const z=await unzip(buf);const P=t=>new DOMParser().parseFromString(t,'application/xml');
-    if(!z['xl/workbook.xml'])throw new Error('zip');
-    const wb=P(z['xl/workbook.xml']),rel=z['xl/_rels/workbook.xml.rels']?P(z['xl/_rels/workbook.xml.rels']):null;const sh=tag(wb,'sheet');
-    const ss=z['xl/sharedStrings.xml']?kids(P(z['xl/sharedStrings.xml']).documentElement,'si').map(strOf):[];
-    return sh.map((pick,idx)=>{let path=`xl/worksheets/sheet${idx+1}.xml`;
-    if(rel){const rid=pick.getAttribute('r:id')||[...pick.attributes].filter(a=>a.localName==='id').map(a=>a.value)[0];const r=tag(rel,'Relationship').find(k=>k.getAttribute('Id')===rid);if(r){const t=r.getAttribute('Target');path=t.startsWith('/')?t.slice(1):'xl/'+t;}}
-    const rows=[];if(z[path])tag(P(z[path]),'row').forEach(r=>{const row=[];let ci=0;kids(r,'c').forEach(c=>{const ref=c.getAttribute('r');if(ref){let n=0;for(const ch of ref.replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;ci=n-1;}
-        const t=c.getAttribute('t'),v=kids(c,'v')[0];let val='';if(t==='inlineStr')val=strOf(c);else if(v){val=t==='s'?(ss[+v.textContent]||''):v.textContent;}row[ci]=val;ci++;});
-      rows.push(Array.from(row,v=>v===undefined?'':v));});
-    return {name:pick.getAttribute('name')||'',rows};});}
-  function applyScores(sheets){const o=orderedDims();const key=h=>hkey(String(h).replace(/^\s*\d+\.\s*/,''));
-    let nS=0,nC=0,found=0;const done=new Set(),unknown=[],bad=[];
-    sheets.forEach(sh=>{const rows=sh.rows;if(rows.length<2)return;const H=rows[0].map(h=>String(h||''));
-      const si=H.findIndex(h=>hkey(h)==='supplier');if(si<0)return;
-      // which criterion: the "Criterion: ..." header cell, else the number the sheet name starts with
-      let d=null;const cj=H.findIndex(h=>/^\s*criterion\s*:/i.test(h));if(cj>=0){const k=key(H[cj].replace(/^\s*criterion\s*:/i,''));d=o.find(q=>key(q.name)===k)||null;}
-      if(!d){const m=/^\s*(\d+)/.exec(sh.name||'');if(m)d=o[+m[1]-1]||null;}if(!d)return;
-      const col=[1,2,3,4,5].map(n=>H.findIndex(h=>new RegExp('^\\s*'+n+'\\s*(:|$)').test(h)));if(col.some(c=>c<0))return;const nj=H.findIndex(h=>/^\s*notes?\s*$/i.test(h));found++;
-      rows.slice(1).forEach(r=>{const name=String(r[si]||'').trim();if(!name||/^subcategory\s*:/i.test(name))return;const s=S.sup.find(q=>q.name.trim().toLowerCase()===name.toLowerCase());
-        const marks=col.map((c,n)=>String(r[c]===undefined?'':r[c]).trim()?n+1:0).filter(Boolean);const note=nj>=0?String(r[nj]===undefined?'':r[nj]).trim():'';
-        if(!s){if((marks.length||note)&&!unknown.includes(name))unknown.push(name);return;}
-        S.scores[s.id]=S.scores[s.id]||{};
-        if(marks.length>1)bad.push(`${name} on ${d.short||d.name} (${marks.join(' and ')})`);
-        else if(marks.length===1){if(S.scores[s.id][d.id]!==marks[0]){S.scores[s.id][d.id]=marks[0];nS++;}done.add(s.id);}
-        if(note){if(note!==noteOf(s.id,d.id)){setNote(s.id,d.id,note);nC++;}done.add(s.id);}});});
-    if(!found)throw new Error('No criterion sheets were found. Keep the sheets and header rows as downloaded.');
-    return {nS,nC,sup:done.size,unknown,bad};}
-  const msg=document.getElementById('xlMsg'),fi=document.getElementById('xlFile');
-  const msg2=document.getElementById('xlMsg2');const say=(t,cls)=>{[msg,msg2].forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});};
-  document.getElementById('scXlDown').addEventListener('click',()=>document.getElementById('btnXlDown').click());document.getElementById('scXlUp').addEventListener('click',()=>document.getElementById('btnXlUp').click());
-  document.getElementById('btnXlDown').addEventListener('click',async()=>{try{if(!activeCats().length){say('Include at least one subcategory first.','err');return;}
-      const r=await saveFile(`scoring-sheet-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Scoring sheet downloaded. Fill it in and upload it here again.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}});
-  document.getElementById('btnXlUp').addEventListener('click',()=>{fi.value='';fi.click();});
-  fi.addEventListener('change',async()=>{const f=fi.files&&fi.files[0];if(!f)return;
-    try{const rows=await readScores(await f.arrayBuffer());const r=applyScores(rows);markScnDirty();applyCat();renderAll();save();
-      say(`Loaded ${r.nS} score${r.nS===1?'':'s'} and ${r.nC} comment${r.nC===1?'':'s'} for ${r.sup} supplier${r.sup===1?'':'s'}. Empty cells were left as they were.`+(r.unknown.length?` Not in the tool, skipped: ${r.unknown.join(', ')}.`:'')+(r.bad.length?` More than one score marked, skipped: ${r.bad.slice(0,5).join('; ')}${r.bad.length>5?' and '+(r.bad.length-5)+' more':''}.`:'')+' Tick each subcategory as evaluated when the room agrees.',r.unknown.length||r.bad.length?'err':'ok');}
-    catch(e){console.error(e);say(e.message==='zip'?'That is not an Excel (.xlsx) scoring sheet.':e.message==='old'?'This browser cannot read Excel files. Use a current Edge or Chrome.':e.message,'err');}});
+  const msgs=[document.getElementById('xlMsg'),document.getElementById('xlMsg2')];const say=(t,cls)=>msgs.forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});
+  async function down(){try{if(!S.sup.length){say('There are no suppliers to extract yet.','err');return;}
+      const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring and Stakeholders.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
+  document.getElementById('btnXlDown').addEventListener('click',down);document.getElementById('scXlDown').addEventListener('click',down);
 })();
 /* ---------- session file: save everything and load it again ---------- */
 (function(){const msg=document.getElementById('sesMsg'),fi=document.getElementById('sesFile');
