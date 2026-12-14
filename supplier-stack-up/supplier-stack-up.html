@@ -634,7 +634,7 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="body">
         <div class="small muted">Paste the supplier sheet from Excel, including the header row. Columns are matched by name: Supplier, Global Spend (EUR), the region split, materials and single-source figures, Supplier total Revenue and the rest. A <b>Subcategory</b> column splits the suppliers into subcategories; without it you can type the subcategory in the Supplier facts table.</div>
         <div class="uprow"><button class="primary" id="btnUpFacts">Paste supplier data from Excel</button><button id="btnImport">Import scores from CSV</button><button id="btnSesLoad2" title="Load a session file saved earlier and carry on where you stopped">Continue an earlier session</button></div>
-        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Sheets: the input data per supplier, every score with its comment and weight, the stakeholders to involve and next steps from step 4, and the stakeholders noted per criterion.</div>
+        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Sheets: the input data per supplier, every score with its comment and weight, the stakeholders named below the scoring per subcategory and criterion, and the step 4 lists.</div>
         <div class="uprow"><button id="btnXlDown">Download data extract (Excel)</button></div>
         <div class="small" id="xlMsg"></div>
         <div class="small" id="upStat"></div>
@@ -2001,7 +2001,7 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
           sco.push([...key(c,s),p?p.name:'',i+1,d.name,v>0?v:'',yn(v>0),noteOf(s.id,d.id),p?(+pw[p.id]||0):'',+nw.toFixed(6),+(nw*v).toFixed(6)]);});});
       const st=C(c).stake||S.stakeSeed||{};
       o.forEach((d,i)=>{const p=S.persp.find(q=>q.id===d.pid);(st[d.id]||[]).forEach(x=>{if((x.name||'').trim())stk.push([c,yn(!C(c).skip),p?p.name:'',i+1,d.name,x.name.trim(),x.role||'',yn(!!x.done)]);});});});
-    return [{name:'Input data',rows:inp,w:[26,32,14,14,14,...FX.map(f=>f[2]?14:24),14,40]},{name:'Scoring',rows:sco,w:[26,32,14,14,14,26,10,40,8,8,50,12,12,12]},{name:'Stakeholders',rows:ppl,w:[32,32,26,60]},{name:'Next steps',rows:stp,w:[60,28,16]},{name:'Scoring stakeholders',rows:stk,w:[26,14,26,10,40,32,16,10]}];}
+    return [{name:'Input data',rows:inp,w:[26,32,14,14,14,...FX.map(f=>f[2]?14:24),14,40]},{name:'Scoring',rows:sco,w:[26,32,14,14,14,26,10,40,8,8,50,12,12,12]},{name:'Stakeholders',rows:stk,w:[26,14,26,10,40,32,16,10]},{name:'Step 4 people',rows:ppl,w:[32,32,26,60]},{name:'Step 4 next steps',rows:stp,w:[60,28,16]}];}
   function build(){const sheets=tables().map(t=>({name:t.name,xml:sheetXml(t.rows,t.w,{filter:1})}));
     const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const wb=H+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${RT}"><sheets>`+sheets.map((t,i)=>`<sheet name="${x(t.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>';
@@ -2015,7 +2015,7 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
       ...sheets.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t.xml])]);}
   const msgs=[document.getElementById('xlMsg'),document.getElementById('xlMsg2')];const say=(t,cls)=>msgs.forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});
   async function down(){try{if(!S.sup.length){say('There are no suppliers to extract yet.','err');return;}
-      const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring, Stakeholders and Next steps.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
+      const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring, Stakeholders and the step 4 lists.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
   document.getElementById('btnXlDown').addEventListener('click',down);document.getElementById('scXlDown').addEventListener('click',down);
 })();
 /* ---------- session file: save everything and load it again ---------- */
