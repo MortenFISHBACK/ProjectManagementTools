@@ -634,7 +634,7 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="body">
         <div class="small muted">Paste the supplier sheet from Excel, including the header row. Columns are matched by name: Supplier, Global Spend (EUR), the region split, materials and single-source figures, Supplier total Revenue and the rest. A <b>Subcategory</b> column splits the suppliers into subcategories; without it you can type the subcategory in the Supplier facts table.</div>
         <div class="uprow"><button class="primary" id="btnUpFacts">Paste supplier data from Excel</button><button id="btnImport">Import scores from CSV</button><button id="btnSesLoad2" title="Load a session file saved earlier and carry on where you stopped">Continue an earlier session</button></div>
-        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Three sheets: the input data per supplier, every score with its comment and weight, and the stakeholders per subcategory.</div>
+        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Sheets: the input data per supplier, every score with its comment and weight, the stakeholders to involve and next steps from step 4, and the stakeholders noted per criterion.</div>
         <div class="uprow"><button id="btnXlDown">Download data extract (Excel)</button></div>
         <div class="small" id="xlMsg"></div>
         <div class="small" id="upStat"></div>
@@ -1990,6 +1990,10 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
     const inp=[[...KH,...FX.map(f=>f[1]),'Spend-to-supplier revenue ratio','Workshop note on supplier']];
     const sco=[[...KH,'Dimension','Criterion no','Criterion','Score','Scored','Comment','Dimension weight (0-10)','Criterion weight (share)','Weighted points']];
     const stk=[['Subcategory','Subcategory included in workshop','Dimension','Criterion no','Criterion','Stakeholder','Role','Input done']];
+    // step 4 lists; the subcategory is filled in when 'Needed for' names a supplier or a subcategory
+    const lc=t=>String(t||'').trim().toLowerCase();const subOf=t=>{const k=lc(t);if(!k)return '';const c=cats.find(q=>lc(q)===k);if(c)return c;const m=S.sup.find(q=>lc(q.name)===k)||S.sup.find(q=>k.includes(lc(q.name)))||null;if(m)return catOf(m);const c2=cats.find(q=>k.includes(lc(q)));return c2||'';};
+    const ppl=[['Stakeholder','Needed for','Subcategory','What we ask of them']];(S.final.people||[]).forEach(x=>{if([x.who,x.forr,x.ask].some(v=>(v||'').trim()))ppl.push([(x.who||'').trim(),(x.forr||'').trim(),subOf(x.forr),(x.ask||'').trim()]);});
+    const stp=[['Next step','Owner','By when']];(S.final.steps||[]).forEach(x=>{if([x.what,x.owner,x.due].some(v=>(v||'').trim()))stp.push([(x.what||'').trim(),(x.owner||'').trim(),(x.due||'').trim()]);});
     cats.forEach(c=>{const pw=ensureCat(c).pw,w=dimWFor(pw),sumW=S.dims.reduce((t,d)=>t+(+w[d.id]||0),0);
       S.sup.filter(s=>catOf(s)===c).forEach(s=>{const f=factsOf(s),sh=shareOf(f);
         inp.push([...key(c,s),...FX.map(([k,,n])=>n?num(f[k]):(f[k]===undefined||f[k]===null?'':String(f[k]))),sh===null?'':sh,supNoteOf(s.id)]);
@@ -1997,7 +2001,7 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
           sco.push([...key(c,s),p?p.name:'',i+1,d.name,v>0?v:'',yn(v>0),noteOf(s.id,d.id),p?(+pw[p.id]||0):'',+nw.toFixed(6),+(nw*v).toFixed(6)]);});});
       const st=C(c).stake||S.stakeSeed||{};
       o.forEach((d,i)=>{const p=S.persp.find(q=>q.id===d.pid);(st[d.id]||[]).forEach(x=>{if((x.name||'').trim())stk.push([c,yn(!C(c).skip),p?p.name:'',i+1,d.name,x.name.trim(),x.role||'',yn(!!x.done)]);});});});
-    return [{name:'Input data',rows:inp,w:[26,32,14,14,14,...FX.map(f=>f[2]?14:24),14,40]},{name:'Scoring',rows:sco,w:[26,32,14,14,14,26,10,40,8,8,50,12,12,12]},{name:'Stakeholders',rows:stk,w:[26,14,26,10,40,32,16,10]}];}
+    return [{name:'Input data',rows:inp,w:[26,32,14,14,14,...FX.map(f=>f[2]?14:24),14,40]},{name:'Scoring',rows:sco,w:[26,32,14,14,14,26,10,40,8,8,50,12,12,12]},{name:'Stakeholders',rows:ppl,w:[32,32,26,60]},{name:'Next steps',rows:stp,w:[60,28,16]},{name:'Scoring stakeholders',rows:stk,w:[26,14,26,10,40,32,16,10]}];}
   function build(){const sheets=tables().map(t=>({name:t.name,xml:sheetXml(t.rows,t.w,{filter:1})}));
     const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const wb=H+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${RT}"><sheets>`+sheets.map((t,i)=>`<sheet name="${x(t.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>';
@@ -2011,7 +2015,7 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
       ...sheets.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t.xml])]);}
   const msgs=[document.getElementById('xlMsg'),document.getElementById('xlMsg2')];const say=(t,cls)=>msgs.forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});
   async function down(){try{if(!S.sup.length){say('There are no suppliers to extract yet.','err');return;}
-      const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring and Stakeholders.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
+      const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring, Stakeholders and Next steps.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
   document.getElementById('btnXlDown').addEventListener('click',down);document.getElementById('scXlDown').addEventListener('click',down);
 })();
 /* ---------- session file: save everything and load it again ---------- */
