@@ -592,7 +592,7 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
   <div class="intro-steps">
     <section class="panel"><div class="body"><div class="istep"><span class="n">1</span><h2>Setup &amp; weighting</h2></div><p>Upload the supplier list. The tool lists the subcategories in it. Tick <b>Include in workshop</b> for the subcategories you want to cover. Then click a subcategory, tick <b>Include in scoring</b> for the suppliers to score, and set how much each of the four dimensions matters.</p><p class="small muted">Outcome: agreed scope (subcategories and suppliers) and weights per subcategory.</p></div></section>
     <section class="panel"><div class="body"><div class="istep"><span class="n">2</span><h2>Supplier criteria scoring</h2></div><p>Score every included supplier in the selected subcategory from 1 to 5, one criterion per screen, with a comment on why. When the last criterion is done, the subcategory is ticked off and you return to step 1 for the next one.</p><p class="small muted">Outcome: a ranking and segment per subcategory.</p></div></section>
-    <section class="panel"><div class="body"><div class="istep"><span class="n">3</span><h2>Supplier evaluations</h2></div><p>Appears when every included subcategory is evaluated. Look at the overall picture across the included subcategories, check close calls, and adjust scores or weights where the room disagrees.</p><p class="small muted">Outcome: a result the room stands behind.</p></div></section>
+    <section class="panel"><div class="body"><div class="istep"><span class="n">3</span><h2>Supplier evaluations</h2></div><p>Appears when every included subcategory is evaluated. Look at the overall picture across the included subcategories, check close calls, and adjust scores or weights where the room disagrees. All data entered can be downloaded here as an Excel file for further analysis.</p><p class="small muted">Outcome: a result the room stands behind.</p></div></section>
     <section class="panel"><div class="body"><div class="istep"><span class="n">4</span><h2>Final selection</h2></div><p>Compare the finalists from the included subcategories and decide: a) which suppliers to work with, b) who to involve internally, c) the next steps. One button then gives the workshop summary.</p><p class="small muted">Outcome: decisions, owners and a summary to share.</p></div></section>
   </div>
   <div class="layout" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
@@ -634,9 +634,6 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="body">
         <div class="small muted">Paste the supplier sheet from Excel, including the header row. Columns are matched by name: Supplier, Global Spend (EUR), the region split, materials and single-source figures, Supplier total Revenue and the rest. A <b>Subcategory</b> column splits the suppliers into subcategories; without it you can type the subcategory in the Supplier facts table.</div>
         <div class="uprow"><button class="primary" id="btnUpFacts">Paste supplier data from Excel</button><button id="btnImport">Import scores from CSV</button><button id="btnSesLoad2" title="Load a session file saved earlier and carry on where you stopped">Continue an earlier session</button></div>
-        <div class="small muted" style="margin-top:10px"><b>Analyse in Excel:</b> download everything entered so far as flat tables that work with pivot tables. Sheets: the input data per supplier, every score with its comment and weight, the stakeholders named below the scoring per subcategory and criterion, and the step 4 lists.</div>
-        <div class="uprow"><button id="btnXlDown">Download data extract (Excel)</button></div>
-        <div class="small" id="xlMsg"></div>
         <div class="small" id="upStat"></div>
       </div>
     </section>
@@ -679,9 +676,7 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
       <div class="sc-dots" id="scDots" role="tablist" aria-label="Criteria"></div>
       <button id="scNext" class="primary" aria-label="Next criterion">Next ›</button>
       <button id="scAll" aria-pressed="false" title="All suppliers and criteria in one table">All scores</button>
-      <button id="scXlDown" title="Download everything entered so far as an Excel file for analysis: input data, scoring and stakeholders">⭳ Excel</button>
     </div>
-    <div class="small" id="xlMsg2" style="margin:6px 0"></div>
     <div class="sc-grid">
       <section class="panel sc-main" aria-label="Criterion">
         <div class="body" id="scMain"></div>
@@ -698,7 +693,8 @@ dialog label.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem
 </div>
 
 <div data-pagebody="results" hidden>
-  <div class="page-intro"><p>Start with the overall picture across the subcategories included in the workshop and check whether anything needs adjusting. Only suppliers included in scoring are ranked. Open a subcategory to see its ranking, map and comparisons below.</p><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button data-goto="scoring">← Back to scoring</button><button class="primary" id="btnFacil" aria-pressed="false">Facilitate the session</button></div></div>
+  <div class="page-intro"><p>Start with the overall picture across the subcategories included in the workshop and check whether anything needs adjusting. Only suppliers included in scoring are ranked. Open a subcategory to see its ranking, map and comparisons below.</p><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button data-goto="scoring">← Back to scoring</button><button id="btnXlDown" title="Everything entered so far as flat tables for pivot tables: input data, scoring, stakeholders and the step 4 lists">Download data extract (Excel)</button><button class="primary" id="btnFacil" aria-pressed="false">Facilitate the session</button></div></div>
+  <div class="small" id="xlMsg" style="margin-top:8px"></div>
   <section class="panel" aria-label="Overall picture" style="margin-top:16px">
     <div class="head"><h2>Overall picture across subcategories</h2><span class="small muted">Click a row to review that subcategory</span></div>
     <div class="body"><div class="scroll"><table class="cmp" id="overall"></table></div></div>
@@ -2013,10 +2009,10 @@ document.getElementById('btnReset').addEventListener('click',()=>{const pg=S.pag
       ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((t,i)=>`<Relationship Id="rId${i+1}" Type="${RT}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="${RT}/styles" Target="styles.xml"/></Relationships>`],
       ['xl/styles.xml',styles],
       ...sheets.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t.xml])]);}
-  const msgs=[document.getElementById('xlMsg'),document.getElementById('xlMsg2')];const say=(t,cls)=>msgs.forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});
+  const msgs=[document.getElementById('xlMsg')];const say=(t,cls)=>msgs.forEach(m=>{m.className='small '+(cls||'');m.textContent=t;});
   async function down(){try{if(!S.sup.length){say('There are no suppliers to extract yet.','err');return;}
       const r=await saveFile(`workshop-data-${new Date().toISOString().slice(0,10)}.xlsx`,build());say(r==='saved'?'Excel extract downloaded: sheets Input data, Scoring, Stakeholders and the step 4 lists.':'','ok');}catch(e){console.error(e);say('Could not create the file here.','err');}}
-  document.getElementById('btnXlDown').addEventListener('click',down);document.getElementById('scXlDown').addEventListener('click',down);
+  document.getElementById('btnXlDown').addEventListener('click',down);
 })();
 /* ---------- session file: save everything and load it again ---------- */
 (function(){const msg=document.getElementById('sesMsg'),fi=document.getElementById('sesFile');
